@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#090909">
+  <title>Grupo 1 — Angelflix</title>
+  <link rel="stylesheet" href="./plataforma.css">
+  <script src="./plataforma.js" defer></script>
+</head>
+<body data-group="grupo-1">
+  <header class="site-header">
+    <a class="brand" href="./index.html" aria-label="Angelflix, inicio"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="m9 6 9 6-9 6V6Z" fill="currentColor"/><path d="M4.5 4.5v15" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></span><span>angel<em>flix</em></span></a>
+    <nav class="site-nav" aria-label="Navegación principal"><a href="./index.html">Inicio</a><details class="nav-groups"><summary>Grupos</summary><div class="group-menu" data-group-links></div></details><a href="./index.html#coleccion">Cortometrajes</a></nav>
+    <span class="header-tag">Cine breve · Miradas infinitas</span>
+  </header>
+  <main>
+    <section class="hero group-hero" aria-labelledby="group-specialty">
+      <div class="hero-copy">
+        <span class="group-number" id="group-number"></span>
+        <h1 id="group-specialty"></h1>
+        <p class="hero-description" id="group-description"></p>
+        <p class="group-film-title">Cartelera del grupo</p>
+        <div class="hero-actions"><button class="button button-light" type="button" data-open-upload>Publicar cortometraje</button><a class="button button-muted" href="#group-films-section">Ver cartelera</a></div>
+      </div>
+    </section>
+    <div class="page-content">
+      <section class="content-section team-section" id="group-films-section" aria-labelledby="other-films-title" hidden>
+        <div class="section-heading"><div><h2 id="other-films-title">Cortometrajes publicados</h2><p id="group-film-count"></p></div><button class="button button-outline small-button" type="button" data-open-upload>Publicar corto</button></div>
+        <div class="film-rail" id="other-films"></div>
+      </section>
+      <div class="empty-published group-empty" id="group-empty">
+        <span class="empty-mark" aria-hidden="true">+</span>
+        <div><h2>Aún no hay cortometrajes publicados</h2><p>Cuando el equipo publique un corto, aparecerá en esta cartelera.</p></div>
+        <button class="button button-outline" type="button" data-open-upload>Publicar cortometraje</button>
+      </div>
+      <section class="content-section all-groups" aria-labelledby="all-groups-title"><div class="section-heading"><div><h2 id="all-groups-title">Otras especialidades</h2><p>Visita las carteleras de los demás equipos.</p></div></div><div class="group-grid" id="all-groups"></div></section>
+    </div>
+  </main>
+  <footer class="site-footer"><p>© 2026 Angelflix · Muestra de cortometrajes<br>Créditos de la plataforma: <strong id="creator-name">[Nombre del creador/a]</strong></p><nav class="footer-nav" aria-label="Enlaces del pie de página"><a href="./index.html">Inicio</a><a href="./index.html#equipos">Los equipos</a><a href="./index.html#coleccion">Cortometrajes</a></nav></footer>
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+</body>
+</html>
