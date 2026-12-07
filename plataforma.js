@@ -42,11 +42,13 @@
         return;
       }
 
-      const request = indexedDB.open("angelflix-library", 1);
+      const request = indexedDB.open("angelflix-library", 2);
       request.onupgradeneeded = () => {
-        const store = request.result.createObjectStore("films", { keyPath: "id" });
-        store.createIndex("groupId", "groupId", { unique: false });
-        store.createIndex("createdAt", "createdAt", { unique: false });
+        if (!request.result.objectStoreNames.contains("films")) {
+          const store = request.result.createObjectStore("films", { keyPath: "id" });
+          store.createIndex("groupId", "groupId", { unique: false });
+          store.createIndex("createdAt", "createdAt", { unique: false });
+        }
       };
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error || new Error("No se pudo abrir la biblioteca local."));
@@ -71,6 +73,26 @@
       transaction.oncomplete = resolve;
       transaction.onerror = () => reject(transaction.error || new Error("No se pudo guardar el cortometraje."));
       transaction.onabort = () => reject(transaction.error || new Error("Se canceló el guardado del cortometraje."));
+    });
+  }
+
+  function updateFilmFeedback(db, id, update) {
+    return new Promise((resolve, reject) => {
+      const transaction = db.transaction("films", "readwrite");
+      const store = transaction.objectStore("films");
+      const request = store.get(id);
+      let updatedFilm;
+      request.onsuccess = () => {
+        if (!request.result) {
+          transaction.abort();
+          return;
+        }
+        updatedFilm = { ...request.result, ...update(request.result) };
+        store.put(updatedFilm);
+      };
+      transaction.oncomplete = () => resolve(updatedFilm);
+      transaction.onerror = () => reject(transaction.error || new Error("No se pudo guardar la opinión."));
+      transaction.onabort = () => reject(transaction.error || new Error("No se pudo guardar la opinión."));
     });
   }
 
@@ -866,6 +888,8 @@
       poster: selectedVideoMetadata?.poster || "",
       file,
       fileName: file.name,
+      reactions: [],
+      comments: [],
       createdAt: Date.now()
     };
 
@@ -905,16 +929,174 @@
         <span class="film-player-label" aria-hidden="true">ANGELFLIX</span>
         <video class="dialog-video" id="dialog-video" controls playsinline preload="metadata"></video>
       </div>
+      <div class="playback-tools" aria-label="Opciones de reproducción">
+        <label class="playback-speed">Velocidad
+          <select id="playback-speed" aria-label="Velocidad de reproducción">
+            <option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1" selected>Normal</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option>
+          </select>
+        </label>
+        <details class="equalizer-menu">
+          <summary>Ecualizador</summary>
+          <div class="equalizer-sliders">
+            <label>Graves <input type="range" min="-12" max="12" value="0" data-eq="0" aria-label="Ecualizador de graves"></label>
+            <label>Medios <input type="range" min="-12" max="12" value="0" data-eq="1" aria-label="Ecualizador de medios"></label>
+            <label>Agudos <input type="range" min="-12" max="12" value="0" data-eq="2" aria-label="Ecualizador de agudos"></label>
+          </div>
+        </details>
+      </div>
       <section class="film-watch-details" aria-label="Información del cortometraje">
         <div class="film-watch-description"><span class="film-detail-label">SINOPSIS</span><p class="dialog-description" id="dialog-description"></p></div>
         <div class="detail-members" id="dialog-members"></div>
+      </section>
+      <section class="film-feedback" aria-labelledby="feedback-title">
+        <div class="feedback-heading"><h3 id="feedback-title">Opiniones</h3><span data-feedback-count></span></div>
+        <div class="feedback-reactions" data-feedback-controls>
+          <button type="button" class="reaction-button" data-reaction="like" aria-pressed="false"><span aria-hidden="true">↑</span> Me gusta <strong data-like-count>0</strong></button>
+          <button type="button" class="reaction-button" data-reaction="dislike" aria-pressed="false"><span aria-hidden="true">↓</span> No me gusta <strong data-dislike-count>0</strong></button>
+        </div>
+        <form class="comment-form" data-comment-form>
+          <label class="comment-name-label">Nombre <input name="name" maxlength="50" placeholder="Visitante"></label>
+          <label class="comment-text-label">Añade un comentario <textarea name="comment" maxlength="1000" rows="2" required placeholder="Comparte tu opinión"></textarea></label>
+          <button class="button button-light small-button" type="submit">Comentar</button>
+        </form>
+        <p class="feedback-readonly" data-feedback-readonly hidden>Vista de productor · solo lectura</p>
+        <div class="comment-list" data-comment-list aria-live="polite"></div>
       </section>
       <div class="dialog-actions film-watch-actions"><button class="button button-outline" id="delete-film" type="button">Eliminar publicación</button><button class="button button-light" type="button" data-close-film>Volver a la cartelera</button></div>
     </div>`;
   document.body.append(detailDialog);
   const detailVideo = detailDialog.querySelector("#dialog-video");
   const filmPlayerStage = detailDialog.querySelector(".film-player-stage");
+  const feedbackControls = detailDialog.querySelector("[data-feedback-controls]");
+  const commentForm = detailDialog.querySelector("[data-comment-form]");
+  const commentList = detailDialog.querySelector("[data-comment-list]");
+  let audioContext;
+  let equalizerFilters;
+  let visitorId;
   let activeFilm;
+
+  function getVisitorId() {
+    if (visitorId) return visitorId;
+    try {
+      visitorId = localStorage.getItem("angelflix-visitor-id");
+      if (!visitorId) {
+        visitorId = window.crypto?.randomUUID?.() || `visitor-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+        localStorage.setItem("angelflix-visitor-id", visitorId);
+      }
+    } catch {
+      visitorId = `visitor-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    }
+    return visitorId;
+  }
+
+  function renderFeedback(film) {
+    const reactions = Array.isArray(film.reactions) ? film.reactions : [];
+    const comments = Array.isArray(film.comments) ? film.comments : [];
+    const isProducer = currentRole === "producer";
+    const ownReaction = reactions.find((reaction) => reaction.visitorId === getVisitorId())?.value;
+    detailDialog.querySelector("[data-like-count]").textContent = String(reactions.filter((reaction) => reaction.value === "like").length);
+    detailDialog.querySelector("[data-dislike-count]").textContent = String(reactions.filter((reaction) => reaction.value === "dislike").length);
+    detailDialog.querySelector("[data-feedback-count]").textContent = `${comments.length} ${comments.length === 1 ? "comentario" : "comentarios"}`;
+    feedbackControls.hidden = isProducer;
+    commentForm.hidden = isProducer;
+    detailDialog.querySelector("[data-feedback-readonly]").hidden = !isProducer;
+    feedbackControls.querySelectorAll("[data-reaction]").forEach((button) => {
+      button.setAttribute("aria-pressed", String(button.dataset.reaction === ownReaction));
+    });
+    commentList.replaceChildren();
+    [...comments].sort((a, b) => b.createdAt - a.createdAt).forEach((comment) => {
+      const item = document.createElement("article");
+      item.className = "comment-item";
+      const header = document.createElement("div");
+      header.className = "comment-meta";
+      const name = document.createElement("strong");
+      name.textContent = comment.name || "Visitante";
+      const date = document.createElement("time");
+      date.dateTime = new Date(comment.createdAt).toISOString();
+      date.textContent = new Intl.DateTimeFormat("es-MX", { dateStyle: "medium" }).format(comment.createdAt);
+      const text = document.createElement("p");
+      text.textContent = comment.text;
+      header.append(name, date);
+      item.append(header, text);
+      commentList.append(item);
+    });
+  }
+
+  async function persistFeedback(update) {
+    if (!database || !activeFilm) return;
+    try {
+      const updatedFilm = await updateFilmFeedback(database, activeFilm.id, update);
+      if (!updatedFilm) throw new Error("No se encontró el cortometraje.");
+      activeFilm = updatedFilm;
+      films = films.map((film) => film.id === updatedFilm.id ? updatedFilm : film);
+      renderFeedback(updatedFilm);
+    } catch (error) {
+      showMessage(error.message || "No se pudo guardar la opinión.");
+    }
+  }
+
+  function setupEqualizer() {
+    if (equalizerFilters) return true;
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) {
+      showMessage("El ecualizador no está disponible en este navegador.");
+      return false;
+    }
+    try {
+      audioContext = new AudioContextClass();
+      const source = audioContext.createMediaElementSource(detailVideo);
+      equalizerFilters = [
+        Object.assign(audioContext.createBiquadFilter(), { type: "lowshelf", frequency: 250 }),
+        Object.assign(audioContext.createBiquadFilter(), { type: "peaking", frequency: 1000, Q: 1 }),
+        Object.assign(audioContext.createBiquadFilter(), { type: "highshelf", frequency: 4000 })
+      ];
+      source.connect(equalizerFilters[0]);
+      equalizerFilters[0].connect(equalizerFilters[1]);
+      equalizerFilters[1].connect(equalizerFilters[2]);
+      equalizerFilters[2].connect(audioContext.destination);
+      return true;
+    } catch {
+      showMessage("No se pudo activar el ecualizador para este video.");
+      return false;
+    }
+  }
+
+  detailDialog.querySelector("#playback-speed").addEventListener("change", (event) => {
+    detailVideo.playbackRate = Number(event.currentTarget.value);
+  });
+  detailDialog.querySelectorAll("[data-eq]").forEach((slider) => slider.addEventListener("input", async (event) => {
+    if (!setupEqualizer()) return;
+    if (audioContext.state === "suspended") await audioContext.resume();
+    equalizerFilters[Number(event.currentTarget.dataset.eq)].gain.value = Number(event.currentTarget.value);
+  }));
+  feedbackControls.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-reaction]");
+    if (!button || currentRole === "producer") return;
+    const value = button.dataset.reaction;
+    const id = getVisitorId();
+    void persistFeedback((film) => {
+      const reactions = Array.isArray(film.reactions) ? film.reactions : [];
+      const existing = reactions.find((reaction) => reaction.visitorId === id);
+      return { reactions: existing?.value === value
+        ? reactions.filter((reaction) => reaction.visitorId !== id)
+        : [...reactions.filter((reaction) => reaction.visitorId !== id), { visitorId: id, value }] };
+    });
+  });
+  commentForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    if (currentRole === "producer") return;
+    const data = new FormData(commentForm);
+    const text = String(data.get("comment") || "").trim();
+    if (!text) return;
+    const comment = {
+      id: `comment-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      name: String(data.get("name") || "").trim() || "Visitante",
+      text,
+      createdAt: Date.now()
+    };
+    void persistFeedback((film) => ({ comments: [...(Array.isArray(film.comments) ? film.comments : []), comment] }));
+    commentForm.elements.comment.value = "";
+  });
 
   function fitFilmPlayer() {
     if (!activeFilm) return;
@@ -938,6 +1120,11 @@
     const film = films.find((item) => item.id === id);
     if (!film) return;
     activeFilm = film;
+    detailDialog.querySelector("#playback-speed").value = "1";
+    detailVideo.playbackRate = 1;
+    detailDialog.querySelectorAll("[data-eq]").forEach((slider) => { slider.value = "0"; });
+    if (equalizerFilters) equalizerFilters.forEach((filter) => { filter.gain.value = 0; });
+    renderFeedback(film);
     if (objectUrl) URL.revokeObjectURL(objectUrl);
     objectUrl = URL.createObjectURL(film.file);
     filmPlayerStage.style.width = "";
@@ -1037,6 +1224,13 @@
     if (!database) return;
     try {
       films = await readFilms(database);
+      if (activeFilm) {
+        const refreshedFilm = films.find((film) => film.id === activeFilm.id);
+        if (refreshedFilm) {
+          activeFilm = refreshedFilm;
+          renderFeedback(refreshedFilm);
+        }
+      }
       renderFilms();
       void backfillFilmPosters();
     } catch (error) {

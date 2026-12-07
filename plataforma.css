@@ -478,6 +478,17 @@ h1, h2, h3, p { margin-top: 0; }
 .film-player-label { position: absolute; z-index: 1; top: 14px; left: 15px; color: rgba(255,255,255,.6); font-size: 8px; font-weight: 750; letter-spacing: 1.8px; pointer-events: none; }
 .dialog-video { position: relative; z-index: 0; display: block; width: 100%; height: 100%; max-width: 100%; margin: 0; background: #000; object-fit: contain; }
 .dialog-video:fullscreen { width: 100%; height: 100%; max-height: 100vh; object-fit: contain; background: #000; }
+.playback-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 9px 0 2px; }
+.playback-speed, .equalizer-menu > summary { display: inline-flex; min-height: 34px; align-items: center; gap: 9px; padding: 0 11px; border: 1px solid rgba(255,255,255,.13); border-radius: 20px; background: rgba(255,255,255,.055); color: #ddd; font-size: 10px; }
+.playback-speed select { max-width: 92px; border: 0; outline: 0; background: transparent; color: white; font: inherit; cursor: pointer; }
+.playback-speed option { background: #191919; }
+.equalizer-menu { position: relative; }
+.equalizer-menu > summary { cursor: pointer; list-style: none; }
+.equalizer-menu > summary::-webkit-details-marker { display: none; }
+.equalizer-menu > summary::after { color: #aaa; content: "⌄"; }
+.equalizer-sliders { position: absolute; z-index: 3; top: calc(100% + 7px); left: 0; display: grid; width: min(250px, calc(100vw - 70px)); gap: 10px; padding: 13px; border: 1px solid rgba(255,255,255,.14); border-radius: 7px; background: rgba(20,20,20,.94); box-shadow: 0 12px 30px rgba(0,0,0,.4); backdrop-filter: blur(14px); }
+.equalizer-sliders label { display: grid; grid-template-columns: 48px minmax(0,1fr); align-items: center; gap: 9px; color: #ccc; font-size: 10px; }
+.equalizer-sliders input { width: 100%; accent-color: #e50914; }
 .film-watch-details { display: grid; grid-template-columns: minmax(0,1fr) minmax(180px,.48fr); gap: 26px; align-items: start; padding-top: 21px; }
 .film-detail-label { display: block; margin-bottom: 7px; color: #999; font-size: 8px; }
 .film-watch-description .dialog-description { max-width: 680px; margin: 0; color: #d0cfca; font-size: 12px; line-height: 1.8; }
@@ -485,6 +496,28 @@ h1, h2, h3, p { margin-top: 0; }
 .film-watch .detail-members:empty { display: none; }
 .film-watch .detail-members strong { display: block; margin-bottom: 3px; color: #ddd; font-size: 8px; letter-spacing: 1px; text-transform: uppercase; }
 .film-watch .detail-members ul { display: grid; gap: 3px; margin: 0; padding: 0; list-style: none; }
+.film-feedback { margin-top: 20px; padding-top: 17px; border-top: 1px solid rgba(255,255,255,.1); }
+.feedback-heading { display: flex; align-items: baseline; gap: 9px; }
+.feedback-heading h3 { margin: 0; color: #f2f2f2; font-size: 14px; font-weight: 650; }
+.feedback-heading > span { color: #92928d; font-size: 10px; }
+.feedback-reactions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 11px; }
+.reaction-button { display: inline-flex; min-height: 35px; align-items: center; gap: 7px; padding: 0 12px; border: 1px solid rgba(255,255,255,.13); border-radius: 20px; background: rgba(255,255,255,.055); color: #ddd; cursor: pointer; font-size: 10px; }
+.reaction-button:hover, .reaction-button[aria-pressed="true"] { border-color: rgba(255,255,255,.34); background: rgba(255,255,255,.15); color: white; }
+.reaction-button > span { font-size: 14px; }
+.reaction-button strong { color: #aaa; font-size: 10px; font-weight: 500; }
+.comment-form { display: grid; grid-template-columns: minmax(110px,.32fr) minmax(0,1fr) auto; align-items: end; gap: 10px; margin-top: 13px; }
+.comment-form label { display: grid; gap: 5px; color: #aaa; font-size: 9px; }
+.comment-form input, .comment-form textarea { width: 100%; min-width: 0; min-height: 37px; padding: 8px 10px; border: 1px solid rgba(255,255,255,.13); border-radius: 5px; outline: none; background: rgba(255,255,255,.055); color: white; font: inherit; font-size: 10px; }
+.comment-form textarea { min-height: 37px; max-height: 110px; resize: vertical; }
+.comment-form input:focus, .comment-form textarea:focus { border-color: rgba(255,255,255,.5); }
+.comment-form .button { min-height: 37px; padding: 0 12px; font-size: 10px; }
+.feedback-readonly { margin: 11px 0 0; color: #92928d; font-size: 10px; }
+.comment-list { display: grid; gap: 0; margin-top: 8px; }
+.comment-item { padding: 12px 0; border-top: 1px solid rgba(255,255,255,.075); }
+.comment-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
+.comment-meta strong { color: #e8e8e8; font-size: 10px; font-weight: 650; }
+.comment-meta time { color: #777; font-size: 9px; }
+.comment-item p { margin: 5px 0 0; color: #c4c4c0; font-size: 11px; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
 .film-watch-actions { justify-content: flex-end; padding-top: 17px; border-top: 1px solid rgba(255,255,255,.09); }
 .dialog-topline { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
 .dialog-topline h2 { margin: 0; font-family: Georgia,serif; font-size: clamp(24px, 4vw, 36px); font-weight: 500; }
@@ -621,6 +654,10 @@ h1, h2, h3, p { margin-top: 0; }
   .film-player-stage { max-height: 58dvh; }
   .film-watch-details { grid-template-columns: minmax(0,1fr); gap: 13px; padding-top: 15px; }
   .film-watch .detail-members { padding: 10px 0 0; border-top: 1px solid rgba(255,255,255,.1); border-left: 0; }
+  .comment-form { grid-template-columns: minmax(0,1fr) auto; }
+  .comment-name-label { grid-column: 1 / -1; }
+  .comment-text-label { grid-column: 1; }
+  .comment-form .button { grid-column: 2; grid-row: 2; }
   .film-watch-actions { justify-content: flex-start; }
   .empty-published { flex-wrap: wrap; gap: 11px; padding: 16px; }
   .empty-published > div { flex: 1; min-width: 180px; }
